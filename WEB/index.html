@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Atestados</title>
+    <link rel="icon" href="data:image/svg+xml,
+                    <svg
+                        xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>
+                        <text y='0.9em' font-size='90'>📊</text>
+                    </svg>">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+      body {
+        font-family: 'Inter', sans-serif;
+      }
+
+      .scroll-v::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      .scroll-v::-webkit-scrollbar-track {
+        background: #f1f1f1;
+      }
+
+      .scroll-v::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 10px;
+      }
+
+      .active-user {
+        background-color: #f1f5f9;
+      }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/date-fns@3.6.0/cdn.min.js"></script>
+  </head>
+  <body class="bg-slate-50 flex h-screen overflow-hidden text-slate-900">
+    <aside class="w-80 bg-white border-r border-slate-200 flex flex-col shadow-sm">
+      <div class="p-6 border-b border-slate-100 flex justify-between items-center cursor-pointer hover:bg-slate-50 transition" onclick="showDashboard()">
+        <h1 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+          <i data-lucide="layout-dashboard" class="text-blue-600 w-6 h-6"></i> Painel Geral
+        </h1>
+      </div>
+      <div class="p-4 bg-slate-50/50 flex-1 overflow-hidden flex flex-col">
+        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-2 mb-4">Colaboradores</p>
+        <div id="userList" class="space-y-1 overflow-y-auto scroll-v flex-1 px-1"></div>
+      </div>
+      <div class="p-4 border-t border-slate-100">
+        <button onclick="openUserModal()" class="w-full py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition shadow-md flex items-center justify-center gap-2">
+          <i data-lucide="plus" class="w-4 h-4"></i> Nova Pessoa </button>
+      </div>
+    </aside>
+    <main class="flex-1 flex flex-col overflow-hidden">
+      <section id="dashboardView" class="flex-1 p-8 overflow-y-auto scroll-v">
+        <header class="mb-8">
+          <h2 class="text-3xl font-bold text-slate-800">Estatísticas 2026</h2>
+          <p class="text-slate-500 font-medium">Controle de frequência de atestados</p>
+        </header>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+            <div class="bg-blue-50 p-3 rounded-xl text-blue-600">
+              <i data-lucide="users"></i>
+            </div>
+            <div>
+              <p class="text-slate-400 text-xs font-bold uppercase">Pessoas</p>
+              <h3 id="statPessoas" class="text-2xl font-bold">0</h3>
+            </div>
+          </div>
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+            <div class="bg-amber-50 p-3 rounded-xl text-amber-600">
+              <i data-lucide="file-text"></i>
+            </div>
+            <div>
+              <p class="text-slate-400 text-xs font-bold uppercase">Total Atestados</p>
+              <h3 id="statAtestados" class="text-2xl font-bold">0</h3>
+            </div>
+          </div>
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+            <div class="bg-emerald-50 p-3 rounded-xl text-emerald-600">
+              <i data-lucide="calendar-check"></i>
+            </div>
+            <div>
+              <p class="text-slate-400 text-xs font-bold uppercase">Neste Mês</p>
+              <h3 id="statMesAtual" class="text-2xl font-bold">0</h3>
+            </div>
+          </div>
+        </div>
+        <div class="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm">
+          <h3 class="font-bold text-slate-700 mb-6 flex items-center gap-2 italic">Volume Mensal de Documentos</h3>
+          <div class="h-80">
+            <canvas id="atestadosChart"></canvas>
+          </div>
+        </div>
+      </section>
+      <section id="userView" class="hidden flex-1 flex flex-col overflow-hidden">
+        <header class="bg-white p-8 border-b border-slate-200 flex justify-between items-center h-32">
+          <div class="flex flex-col">
+            <div class="flex items-center gap-3">
+              <h2 id="viewNome" class="text-2xl font-black uppercase tracking-tight text-slate-800">---</h2>
+              <button onclick="openEditUserModal()" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button onclick="deleteUser()" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <p id="viewCount" class="text-sm font-semibold text-slate-400 mt-1">---</p>
+          </div>
+          <button onclick="openAtestadoModal()" class="bg-slate-900 hover:bg-slate-800 text-white px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 transition shadow-lg">
+            <i data-lucide="upload-cloud" class="w-5 h-5"></i> Novo Atestado </button>
+        </header>
+        <div class="p-8 overflow-y-auto scroll-v flex-1 bg-slate-50/50">
+          <div id="atestadaosGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6"></div>
+        </div>
+      </section>
+    </main>
+    <div id="userModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+      <div class="bg-white rounded-3xl p-8 w-full max-w-sm shadow-2xl">
+        <h3 id="userModalTitle" class="text-xl font-bold mb-6">Pessoa</h3>
+        <div class="space-y-4">
+          <input type="text" id="inputNome" placeholder="NOME DO COLABORADOR" class="w-full p-4 bg-slate-100 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 uppercase font-semibold">
+          <div class="flex gap-3">
+            <button onclick="closeModals()" class="flex-1 py-3 text-slate-500 font-bold">Cancelar</button>
+            <button id="btnSubmitUser" onclick="handleUserSubmit()" class="flex-1 py-3 bg-blue-600 text-white font-bold rounded-2xl">Confirmar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="atestadoModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+      <div class="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl">
+        <h3 id="atestadoModalTitle" class="text-xl font-bold mb-6">Atestado</h3>
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Início</label>
+              <input type="date" id="atestadoData" class="w-full p-3 bg-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Vencimento</label>
+              <input type="date" id="atestadoVencimento" class="w-full p-3 bg-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Arquivos</label>
+            <input type="file" id="atestadoFile" multiple class="text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-slate-900 file:text-white w-full">
+            <p id="editFileNameDisplay" class="text-[10px] text-blue-600 mt-1 hidden italic"></p>
+          </div>
+          <div class="flex gap-3 pt-2">
+            <button onclick="closeModals()" class="flex-1 py-3 text-slate-500 font-bold">Cancelar</button>
+            <button id="btnSubmitAtestado" onclick="handleAtestadoSubmit()" class="flex-1 py-3 bg-blue-600 text-white font-bold rounded-2xl">Salvar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      const API_BASE_URL = 'http://127.0.0.1:5002/api/data';
+      let db = [];
+      let selectedId = null;
+      let editingUserId = null;
+      let editingAtestadoId = null;
+      let chartInstance = null;
+      const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+      function calcularDias(inicio, fim) {
+  if (!inicio || !fim) return null;
+
+  // Converte as strings 'AAAA-MM-DD' para objetos Date tratand-os como locais
+  // Usamos parseISO para garantir que a biblioteca entenda o formato corretamente
+  const dataInicio = dateFns.parseISO(inicio);
+  const dataFim = dateFns.parseISO(fim);
+
+  // Calcula a diferença absoluta em dias
+  const diff = dateFns.differenceInDays(dataFim, dataInicio);
+  
+  // Retorna a diferença + 1 (pois se começa dia 19 e termina dia 20, são 2 dias de afastamento)
+  // Se a data de fim for menor que a de início, retornamos 0
+  return diff >= 0 ? diff + 1 : 0;
+}
+      // Função para remover um arquivo específico de um atestado
+      async function removeArquivo(atId, arquivoIndex) {
+        if (confirm("Deseja remover este arquivo permanentemente?")) {
+          const user = db.find(u => u.id === selectedId);
+          const at = user.atestados.find(a => a.id === atId);
+          const arquivo = at.arquivos[arquivoIndex];
+          // 1. Solicita ao Python para apagar o arquivo físico
+          if (arquivo.data.startsWith('http')) {
+            try {
+              await fetch('http://127.0.0.1:5002/api/delete-file', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                  file_url: arquivo.data
+                })
+              });
+            } catch (e) {
+              console.error("Erro ao deletar arquivo físico:", e);
+            }
+          }
+          // 2. Remove do array local (JSON)
+          at.arquivos.splice(arquivoIndex, 1);
+          // 3. Sincroniza o banco de dados (database.json)
+          await syncDB();
+          renderAtestados();
+        }
+      }
+      // --- CORE API ---
+      async function fetchDB() {
+        try {
+          const response = await fetch(API_BASE_URL);
+          db = await response.json();
+          renderAll();
+        } catch (e) {
+          console.error("Erro ao buscar dados:", e);
+        }
+      }
+      async function syncDB() {
+        try {
+          const response = await fetch(API_BASE_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(db)
+          });
+          if (response.ok) await fetchDB(); // Recarrega para limpar Base64 e pegar URLs finais
+        } catch (e) {
+          console.error("Erro ao sincronizar:", e);
+        }
+      }
+
+      function renderAll() {
+        renderUsers();
+        updateStats();
+        if (selectedId) renderAtestados();
+      }
+      // --- DASHBOARD & STATS ---
+      function showDashboard() {
+        selectedId = null;
+        document.getElementById('userView').classList.add('hidden');
+        document.getElementById('dashboardView').classList.remove('hidden');
+        renderAll();
+      }
+
+      function updateStats() {
+  let total = 0,
+    mesAtualCount = 0;
+  
+  const agora = new Date();
+  const mesAtual = agora.getMonth();
+  const anoAtual = 2026; // Definido conforme o título do seu painel
+
+  const dados = new Array(12).fill(0);
+
+  db.forEach(u => {
+    u.atestados.forEach(at => {
+      // Criamos o objeto de data tratando a string 'YYYY-MM-DD'
+      const dataInicio = new Date(at.data + "T00:00:00");
+      const mesAtestado = dataInicio.getMonth();
+      const anoAtestado = dataInicio.getFullYear();
+
+      // REGRA: Só entra no gráfico e na contagem se for do ano de 2026
+      if (anoAtestado === anoAtual) {
+        total++; // Incrementa o total de atestados de 2026
+        dados[mesAtestado]++;
+        
+        if (mesAtestado === mesAtual) {
+          mesAtualCount++;
+        }
+      }
+    });
+  });
+
+  // Atualiza os elementos na tela
+  document.getElementById('statPessoas').innerText = db.length;
+  document.getElementById('statAtestados').innerText = total;
+  document.getElementById('statMesAtual').innerText = mesAtualCount;
+  renderChart(dados);
+}
+
+      function renderChart(dados) {
+        const ctx = document.getElementById('atestadosChart').getContext('2d');
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: meses,
+            datasets: [{
+              data: dados,
+              backgroundColor: '#3b82f6',
+              borderRadius: 8
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                display: false
+              }
+            }
+          }
+        });
+      }
+      // --- USUÁRIOS ---
+      function openUserModal() {
+        editingUserId = null;
+        document.getElementById('userModalTitle').innerText = "Nova Pessoa";
+        document.getElementById('inputNome').value = "";
+        document.getElementById('userModal').classList.remove('hidden');
+      }
+
+      function openEditUserModal() {
+        const user = db.find(u => u.id === selectedId);
+        editingUserId = selectedId;
+        document.getElementById('userModalTitle').innerText = "Editar Nome";
+        document.getElementById('inputNome').value = user.nome;
+        document.getElementById('userModal').classList.remove('hidden');
+      }
+      async function handleUserSubmit() {
+        const nome = document.getElementById('inputNome').value.trim().toUpperCase();
+        if (!nome) return;
+        if (editingUserId) {
+          db.find(u => u.id === editingUserId).nome = nome;
+        } else {
+          db.push({
+            id: Date.now(),
+            nome,
+            atestados: []
+          });
+        }
+        closeModals();
+        await syncDB();
+      }
+
+      function selectUser(id) {
+        selectedId = id;
+        document.getElementById('dashboardView').classList.add('hidden');
+        document.getElementById('userView').classList.remove('hidden');
+        renderAll();
+      }
+
+      function renderUsers() {
+        const list = document.getElementById('userList');
+        list.innerHTML = '';
+        db.forEach(u => {
+          const active = u.id === selectedId ? 'active-user' : '';
+          list.innerHTML += `
+                                        <div onclick="selectUser(${u.id})" class="p-4 rounded-xl cursor-pointer hover:bg-slate-100 transition ${active}">
+                                            <div class="flex justify-between items-center">
+                                                <p class="font-bold text-xs text-slate-700 uppercase truncate">${u.nome}</p>
+                                                <span class="text-[10px] font-black bg-white border px-2 py-0.5 rounded-full">${u.atestados.length}</span>
+                                            </div>
+                                        </div>`;
+        });
+        lucide.createIcons();
+      }
+      async function deleteUser() {
+        if (!selectedId) return;
+        if (confirm("Remover colaborador e todos os seus arquivos?")) {
+          db = db.filter(u => u.id !== selectedId);
+          selectedId = null;
+          showDashboard();
+          await syncDB();
+        }
+      }
+      // --- ATESTADOS ---
+      function openAtestadoModal() {
+        editingAtestadoId = null;
+        document.getElementById('atestadoModalTitle').innerText = "Novo Atestado";
+        document.getElementById('atestadoData').value = "";
+        document.getElementById('atestadoVencimento').value = "";
+        document.getElementById('atestadoFile').value = "";
+        document.getElementById('editFileNameDisplay').classList.add('hidden');
+        document.getElementById('atestadoModal').classList.remove('hidden');
+      }
+
+      function openEditAtestadoModal(atId) {
+        const user = db.find(u => u.id === selectedId);
+        const at = user.atestados.find(a => a.id === atId);
+        editingAtestadoId = atId;
+        document.getElementById('atestadoModalTitle').innerText = "Editar Registro";
+        document.getElementById('atestadoData').value = at.data;
+        document.getElementById('atestadoVencimento').value = at.vencimento || "";
+        document.getElementById('editFileNameDisplay').innerText = `Contém ${at.arquivos.length} arquivo(s).`;
+        document.getElementById('editFileNameDisplay').classList.remove('hidden');
+        document.getElementById('atestadoModal').classList.remove('hidden');
+      }
+      async function handleAtestadoSubmit() {
+        const data = document.getElementById('atestadoData').value;
+        const vencimento = document.getElementById('atestadoVencimento').value;
+        const fileInput = document.getElementById('atestadoFile');
+        const user = db.find(u => u.id === selectedId);
+        if (!data) return alert("Data obrigatória.");
+        let novosArquivos = [];
+        if (fileInput.files.length > 0) {
+          for (let file of fileInput.files) {
+            const b64 = await new Promise(r => {
+              const reader = new FileReader();
+              reader.onload = () => r(reader.result);
+              reader.readAsDataURL(file);
+            });
+            novosArquivos.push({
+              nome: file.name,
+              data: b64
+            });
+          }
+        }
+        if (editingAtestadoId) {
+          const at = user.atestados.find(a => a.id === editingAtestadoId);
+          at.data = data;
+          at.vencimento = vencimento;
+          if (novosArquivos.length > 0) at.arquivos = [...at.arquivos, ...novosArquivos];
+        } else {
+          if (novosArquivos.length === 0) return alert("Selecione um arquivo.");
+          user.atestados.push({
+            id: Date.now(),
+            data,
+            vencimento,
+            arquivos: novosArquivos
+          });
+        }
+        closeModals();
+        await syncDB();
+      }
+
+      function renderAtestados() {
+        const user = db.find(u => u.id === selectedId);
+        if (!user) return;
+        document.getElementById('viewNome').innerText = user.nome;
+        document.getElementById('viewCount').innerText = `${user.atestados.length} registros no histórico`;
+        const grid = document.getElementById('atestadaosGrid');
+        grid.innerHTML = '';
+        [...user.atestados].reverse().forEach(at => {
+          // Cálculo dos dias
+          const totalDias = calcularDias(at.data, at.vencimento);
+          const diasHtml = totalDias ? `
+                                        <span class="bg-blue-100 text-blue-700 text-[10px] px-2 py-0.5 rounded-full font-bold">${totalDias} DIAS</span>` : '';
+          const linksHtml = at.arquivos.map((arq, index) => `
+            
+                                        <div class="flex items-center gap-1 mb-1">
+                                            <a href="${arq.data}" target="_blank" rel="noopener" class="flex-1 flex items-center gap-2 p-2 bg-slate-50 rounded-lg hover:bg-blue-50 text-[11px] font-medium text-slate-600 border transition truncate">
+                                                <i data-lucide="file" class="w-3 h-3 text-blue-500"></i> ${arq.nome}
+                
+                                            </a>
+                                            <button onclick="removeArquivo(${at.id}, ${index})" class="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition" title="Excluir arquivo">
+                                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        </div>
+        `).join('');
+          grid.innerHTML += `
+            
+                                        <div class="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition relative flex flex-col">
+                                            <div class="absolute top-4 right-4 flex gap-2">
+                                                <button onclick="openEditAtestadoModal(${at.id})" class="text-slate-300 hover:text-blue-500">
+                                                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                                </button>
+                                                <button onclick="deleteAtestado(${at.id})" class="text-slate-300 hover:text-red-500">
+                                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                                </button>
+                                            </div>
+                                            <div class="flex items-center gap-3 mb-4 mt-2">
+                                                <div class="bg-blue-50 w-10 h-10 rounded-xl flex items-center justify-center text-blue-600">
+                                                    <i data-lucide="layers"></i>
+                                                </div>
+                    ${diasHtml}
+                
+                                            </div>
+                                            <div class="flex justify-between mb-4">
+                                                <div>
+                                                    <p class="text-[9px] font-black text-slate-400 uppercase">Início</p>
+                                                    <p class="text-sm font-bold">${at.data.split('-').reverse().join('/')}</p>
+                                                </div>
+                                                <div>
+                                                    <p class="text-[9px] font-black text-slate-400 uppercase">Vencimento</p>
+                                                    <p class="text-sm font-bold text-orange-600">${at.vencimento ? at.vencimento.split('-').reverse().join('/') : '--/--/--'}</p>
+                                                </div>
+                                            </div>
+                                            <p class="text-[10px] font-bold text-slate-400 uppercase mb-2">Documentos</p>
+                                            <div class="max-h-32 overflow-y-auto scroll-v">${linksHtml}</div>
+                                        </div>`;
+        });
+        lucide.createIcons();
+      }
+      async function deleteAtestado(id) {
+        if (confirm("Excluir este registro e todos os seus arquivos anexos?")) {
+          const u = db.find(x => x.id === selectedId);
+          const at = u.atestados.find(a => a.id === id);
+          // 1. Apaga os arquivos físicos associados a este atestado
+          if (at.arquivos && at.arquivos.length > 0) {
+            for (const arq of at.arquivos) {
+              if (arq.data.startsWith('http')) {
+                try {
+                  await fetch('http://127.0.0.1:5002/api/delete-file', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                      file_url: arq.data
+                    })
+                  });
+                } catch (e) {
+                  console.error("Erro ao deletar arquivo físico:", e);
+                }
+              }
+            }
+          }
+          // 2. Remove o atestado do array e sincroniza o banco
+          u.atestados = u.atestados.filter(a => a.id !== id);
+          await syncDB();
+        }
+      }
+
+      function closeModals() {
+        document.querySelectorAll('.fixed').forEach(m => m.classList.add('hidden'));
+      }
+      window.onload = () => {
+        fetchDB();
+        lucide.createIcons();
+      };
+    </script>
+  </body>
+</html>
